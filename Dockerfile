@@ -31,7 +31,7 @@ RUN set -xe \
     && pnpm test \
     && pnpm publish:web
 
-FROM rust:1-slim-trixie@sha256:3b199fd6db7d709274df56565b8f4003f9e30d7bfcff9d53148c86053b7855e2 AS backend-chef
+FROM rust:1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS backend-chef
 
 RUN set -xe \
     && apt-get update \
