@@ -54,11 +54,13 @@ function renderPath(path = POST_PATH, routes = DISCUSSION_ROUTES) {
 
 test("When a comment contains an inline media reference then the discussion should pass it to Markdown", async () => {
   const item = commentItem("reply", "Before ![An image](asset) after.");
+  const url = "https://preview.redd.it/v15d43aihzyh1.png?width=640&auto=webp&s=signature";
   item.comment.markdown!.media = [
     {
+      kind: "image",
       id: "asset",
       mimeType: "image/png",
-      url: "https://preview.redd.it/v15d43aihzyh1.png?width=640&auto=webp&s=signature",
+      url,
       width: 640,
       height: 359,
     },
@@ -75,7 +77,7 @@ test("When a comment contains an inline media reference then the discussion shou
   const image = await within(discussion).findByRole("img", { name: "An image" });
   expect(image).toHaveAttribute(
     "src",
-    `${location.origin}/api/media/${item.comment.markdown!.media[0]!.url.slice("https://".length)}`,
+    `${location.origin}/api/media/${url.slice("https://".length)}`,
   );
 });
 

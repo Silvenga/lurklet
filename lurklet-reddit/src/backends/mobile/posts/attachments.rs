@@ -139,13 +139,34 @@ struct ImageAsset {
     mp4_url: Option<String>,
 }
 
+/// Playback fields shared by gallery and rich-text video assets.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct VideoAsset {
+pub struct VideoAsset {
     #[serde(flatten)]
     streaming: StreamingMedia,
     packaged_media: Option<PackagedMedia>,
     still: Option<StillMedia>,
+}
+
+impl VideoAsset {
+    /// Resolves the available streams and optional poster, skipping sourceless assets.
+    pub fn into_playback(self) -> Option<(Vec<VideoSource>, Option<String>)> {
+        let sources: Vec<_> = self
+            .packaged_media
+            .into_iter()
+            .flat_map(PackagedMedia::into_sources)
+            .chain(self.streaming.into_sources())
+            .collect();
+        if sources.is_empty() {
+            return None;
+        }
+        let poster_url = self
+            .still
+            .and_then(|still| still.source)
+            .and_then(|source| source.url);
+        Some((sources, poster_url))
+    }
 }
 
 impl From<GalleryItem> for Option<PostAttachment> {
@@ -169,23 +190,11 @@ impl From<GalleryItem> for Option<PostAttachment> {
                 }
             }
             GalleryMedia::Video(video) => {
-                let sources: Vec<_> = video
-                    .packaged_media
-                    .into_iter()
-                    .flat_map(PackagedMedia::into_sources)
-                    .chain(video.streaming.into_sources())
-                    .collect();
-                if sources.is_empty() {
-                    None
-                } else {
-                    Some(PostAttachment::Video {
-                        sources,
-                        poster_url: video
-                            .still
-                            .and_then(|still| still.source)
-                            .and_then(|source| source.url),
-                    })
-                }
+                let (sources, poster_url) = video.into_playback()?;
+                Some(PostAttachment::Video {
+                    sources,
+                    poster_url,
+                })
             }
             GalleryMedia::Image(_) | GalleryMedia::Other => None,
         }

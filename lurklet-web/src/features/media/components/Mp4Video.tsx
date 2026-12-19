@@ -1,17 +1,11 @@
 import { cn } from "cn";
 import { useRef, useState } from "react";
-import type { VideoSource } from "@/clients/lurklet-api/generated/types.gen";
 import { LoadFailureNotice } from "@/components/LoadFailureNotice";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { buildMediaUrl } from "../build-media-url";
+import type { VideoProps } from "./Video";
 
-export function Mp4Video({
-  sources,
-  posterUrl,
-}: {
-  sources: VideoSource[];
-  posterUrl: string | null;
-}) {
+export function Mp4Video({ sources, posterUrl, width, height }: VideoProps) {
   const urls = [
     ...new Set(
       sources
@@ -46,6 +40,8 @@ export function Mp4Video({
         key={sourceKey}
         aria-label="Video"
         poster={buildMediaUrl(posterUrl)}
+        width={width ?? undefined}
+        height={height ?? undefined}
         controls
         playsInline
         preload="none"

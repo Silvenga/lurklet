@@ -240,39 +240,51 @@ fn attach_last(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Markdown, MarkdownMedia};
+    use crate::{Markdown, MarkdownMedia, VideoFormat, VideoSource};
     use serde_json::{Value, json};
 
     #[test]
-    fn when_captured_inline_images_are_returned_then_post_and_thread_views_should_preserve_signed_media_references()
-     {
+    fn when_comments_embed_media_then_post_and_thread_views_should_preserve_signed_urls() {
         let captured: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/mobile/captured-markdown.json"
         ))
         .unwrap();
         let expected = [
-            MarkdownMedia {
+            MarkdownMedia::Image {
                 id: "v15d43aihzyh1".into(),
                 mime_type: Some("image/png".into()),
                 url: "https://preview.redd.it/v15d43aihzyh1.png?width=640&auto=webp&s=9e8eed8e44e5fd12955d080b444124878ea624b1".into(),
                 width: Some(640),
                 height: Some(359),
             },
-            MarkdownMedia {
+            MarkdownMedia::Image {
                 id: "giphy|5L2okTiupVRxC".into(),
                 mime_type: Some("image/gif".into()),
                 url: "https://external-preview.redd.it/XkAlaLReQVP1Lb-sAwxemrJG39aR2bSKwz9r0gEkCXA.gif?auto=webp&s=3bd64f01b9ae9d560ab11b320ba15487c0a7b8b7".into(),
                 width: Some(300),
                 height: Some(200),
             },
+            MarkdownMedia::Video {
+                id: "8tuge7geby7i1".into(),
+                sources: vec![
+                    VideoSource {
+                        format: VideoFormat::Hls,
+                        url: "https://v.redd.it/link/1ymcv6b/asset/8tuge7geby7i1/HLSPlaylist.m3u8?f=sd%2CsubsAll%2ChlsSpecOrder&v=1&a=hls%3D%3D".into(),
+                    },
+                    VideoSource {
+                        format: VideoFormat::Dash,
+                        url: "https://v.redd.it/link/1ymcv6b/asset/8tuge7geby7i1/DASHPlaylist.mpd?f=sd%2CsubsAll%2ChlsSpecOrder&v=1&a=dash%3D%3D".into(),
+                    },
+                ],
+                poster_url: None,
+                width: Some(360),
+                height: Some(480),
+            },
         ];
         let post_id = "example".into();
-        for (content, media) in captured["contents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .zip(expected)
-        {
+        let contents = captured["contents"].as_array().unwrap();
+        assert_eq!(contents.len(), expected.len());
+        for (content, media) in contents.iter().zip(expected) {
             let wire = json!({"trees": [{"depth": 0, "parentId": null, "node": {
                 "__typename": "Comment", "id": "t1_reply", "content": content
             }}]});

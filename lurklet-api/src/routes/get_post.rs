@@ -101,7 +101,7 @@ enum PostAttachment {
 #[derive(Serialize, ToSchema, o2o)]
 #[from_owned(RedditVideoSource)]
 #[serde(rename_all = "camelCase")]
-struct VideoSource {
+pub struct VideoSource {
     url: String,
     #[from(~.into())]
     format: VideoFormat,

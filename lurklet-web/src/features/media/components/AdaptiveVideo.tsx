@@ -4,27 +4,40 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { buildMediaUrl } from "../build-media-url";
 import { Mp4Video } from "./Mp4Video";
+import type { VideoProps } from "./Video";
 
-type Props = {
-  sources: VideoSource[];
-  posterUrl: string | null;
+type Props = VideoProps & {
   dash: string | undefined;
   hls: string | undefined;
 };
 
-export function AdaptiveVideo({ sources, posterUrl, dash, hls }: Props) {
+export function AdaptiveVideo({ dash, hls, ...props }: Props) {
   const video = useRef<HTMLVideoElement>(null);
+  const [isDeferred, setIsDeferred] = useState(props.lazy ?? false);
   const [format, setFormat] = useState<VideoSource["format"]>(dash ? "dash" : "hls");
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"loading" | "consent" | "failed" | "ready">("loading");
   useEffect(() => {
     const element = video.current;
     const url = format === "dash" ? dash : hls;
-    if (!element || !url || format === "mp4") return;
+    if (!element || !url || format === "mp4") {
+      return;
+    }
+    if (isDeferred) {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsDeferred(false);
+        }
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
     const controller = new AbortController();
     void import("../adaptive-playback")
       .then(async ({ startAdaptivePlayback }) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         await startAdaptivePlayback(
           element,
           format,
@@ -35,17 +48,21 @@ export function AdaptiveVideo({ sources, posterUrl, dash, hls }: Props) {
         );
       })
       .catch(() => {
-        if (!controller.signal.aborted) setStatus("failed");
+        if (!controller.signal.aborted) {
+          setStatus("failed");
+        }
       });
     return () => controller.abort();
-  }, [format, attempt, dash, hls]);
+  }, [format, attempt, dash, hls, isDeferred]);
 
   function select(next: VideoSource["format"]) {
     setStatus("loading");
     setFormat(next);
     setAttempt((n) => n + 1);
   }
-  if (format === "mp4") return <Mp4Video sources={sources} posterUrl={posterUrl} />;
+  if (format === "mp4") {
+    return <Mp4Video {...props} />;
+  }
   return (
     <div className="flex flex-col gap-2">
       {/* oxlint-disable-next-line jsx-a11y/media-has-caption - Adaptive captions come from the manifest. */}
@@ -55,7 +72,9 @@ export function AdaptiveVideo({ sources, posterUrl, dash, hls }: Props) {
         controls={status === "ready"}
         playsInline
         preload="none"
-        poster={buildMediaUrl(posterUrl)}
+        poster={buildMediaUrl(props.posterUrl)}
+        width={props.width ?? undefined}
+        height={props.height ?? undefined}
         aria-label="Video"
         className="bg-muted block h-auto max-h-[90dvh] w-full rounded-lg"
       />
@@ -77,7 +96,7 @@ export function AdaptiveVideo({ sources, posterUrl, dash, hls }: Props) {
                 {format === "hls" && status === "failed" ? "Retry HLS" : "Play HLS"}
               </Button>
             )}
-            {sources.some((s) => s.format === "mp4" && buildMediaUrl(s.url)) && (
+            {props.sources.some((s) => s.format === "mp4" && buildMediaUrl(s.url)) && (
               <Button onPress={() => select("mp4")}>Play MP4</Button>
             )}
           </div>

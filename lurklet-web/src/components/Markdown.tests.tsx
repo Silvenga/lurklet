@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import type { MarkdownMedia } from "@/clients/lurklet-api/generated/types.gen";
+import { startAdaptivePlayback } from "@/features/media/adaptive-playback";
 import { Markdown } from "./Markdown";
+
+vi.mock("@/features/media/adaptive-playback", () => ({ startAdaptivePlayback: vi.fn() }));
 
 function renderMarkdown(content: string, path = "/", media: MarkdownMedia[] = []) {
   return render(
@@ -330,13 +333,14 @@ test.each([
   (id, content) => {
     const media = [
       {
+        kind: "image",
         id,
         mimeType: "image/gif",
         url: "https://external-preview.redd.it/asset.gif?width=300&auto=webp&s=a%2Bb",
         width: 300,
         height: 200,
       },
-    ];
+    ] satisfies MarkdownMedia[];
 
     const { container } = renderMarkdown(content, "/", media);
 
@@ -352,11 +356,97 @@ test.each([
   },
 );
 
+test("When a comment mixes video, text and images then Markdown should load the proxied stream once visible", async () => {
+  let intersect: (entries: { isIntersecting: boolean }[]) => void;
+  const observe = vi.fn();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: typeof intersect) {
+        intersect = callback;
+      }
+      observe = observe;
+      disconnect = vi.fn();
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const content = "![video](8tuge7geby7i1)\n\n  \nFollowing text ![img](photo)";
+  const path =
+    "v.redd.it/link/1ymcv6b/asset/8tuge7geby7i1/DASHPlaylist.mpd?f=sd%2CsubsAll&v=1&a=signed%3D";
+  const media: MarkdownMedia[] = [
+    {
+      kind: "image",
+      id: "photo",
+      url: "https://i.redd.it/photo.png",
+      mimeType: "image/png",
+      width: null,
+      height: null,
+    },
+    {
+      kind: "video",
+      id: "8tuge7geby7i1",
+      sources: [{ format: "dash", url: `https://${path}` }],
+      posterUrl: null,
+      width: 360,
+      height: 480,
+    },
+  ];
+
+  const { container } = renderMarkdown(content, "/", media);
+
+  const video = screen.getByLabelText("Video");
+  expect(video).toHaveAttribute("width", "360");
+  expect(video).toHaveAttribute("height", "480");
+  expect(container.querySelector("p div, p video")).toBeNull();
+  const paragraph = screen.getByText("Following text");
+  expect(video).toAppearBefore(paragraph);
+  expect(within(paragraph).getByRole("img")).toHaveAttribute(
+    "src",
+    `${location.origin}/api/media/i.redd.it/photo.png`,
+  );
+  expect(observe).toHaveBeenCalledWith(video);
+  expect(startAdaptivePlayback).not.toHaveBeenCalled();
+
+  act(() => intersect([{ isIntersecting: true }]));
+
+  await vi.waitFor(() =>
+    expect(startAdaptivePlayback).toHaveBeenCalledWith(
+      video,
+      "dash",
+      `${location.origin}/api/media/${path}`,
+      false,
+      expect.any(AbortSignal),
+      expect.any(Function),
+    ),
+  );
+});
+
+test("When a video is unresolved or inside a link then Markdown should keep a non-fetching placeholder", () => {
+  const content = "![video](missing) [![video](clip)](https://example.org)";
+
+  const { container } = renderMarkdown(content, "/", [
+    {
+      kind: "video",
+      id: "clip",
+      sources: [{ format: "mp4", url: "https://v.redd.it/clip.mp4" }],
+      posterUrl: null,
+      width: null,
+      height: null,
+    },
+  ]);
+
+  expect(screen.getAllByText("No playable video source.")).toHaveLength(2);
+  expect(container.querySelector("[src], [poster], video, a button")).toBeNull();
+});
+
 test.each([
   { media: [] },
   {
     media: [
       {
+        kind: "image",
         id: "asset",
         mimeType: "video/mp4",
         url: "https://v.redd.it/file.mp4",
@@ -367,12 +457,20 @@ test.each([
   },
   {
     media: [
-      { id: "asset", mimeType: "image/png", url: "javascript:alert(1)", width: null, height: null },
+      {
+        kind: "image",
+        id: "asset",
+        mimeType: "image/png",
+        url: "javascript:alert(1)",
+        width: null,
+        height: null,
+      },
     ],
   },
   {
     media: [
       {
+        kind: "image",
         id: "asset",
         mimeType: null,
         url: "data:image/png;base64,example",
@@ -381,7 +479,7 @@ test.each([
       },
     ],
   },
-])(
+] satisfies { media: MarkdownMedia[] }[])(
   "When an inline reference is unresolved unsupported or unsafe then it should remain a non-fetching placeholder (%j)",
   ({ media }) => {
     const { container } = renderMarkdown("Before ![An image](asset) after.", "/", media);

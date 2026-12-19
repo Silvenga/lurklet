@@ -1,3 +1,4 @@
+use crate::VideoSource;
 use serde::Serialize;
 
 /// Untrusted Markdown and the media referenced by its image destinations.
@@ -9,12 +10,22 @@ pub struct Markdown {
 
 /// A resolved media reference with dimensions for the selected rendition.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct MarkdownMedia {
-    pub id: String,
-    pub mime_type: Option<String>,
-    pub url: String,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MarkdownMedia {
+    Image {
+        id: String,
+        mime_type: Option<String>,
+        url: String,
+        width: Option<u32>,
+        height: Option<u32>,
+    },
+    Video {
+        id: String,
+        sources: Vec<VideoSource>,
+        poster_url: Option<String>,
+        width: Option<u32>,
+        height: Option<u32>,
+    },
 }
 
 impl From<&str> for Markdown {

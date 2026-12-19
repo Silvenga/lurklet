@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "paths": {
     "/api/comments/{id}/thread": {
@@ -1557,29 +1557,69 @@
         }
       },
       "MarkdownMedia": {
-        "type": "object",
-        "required": ["id", "mimeType", "url", "width", "height"],
-        "properties": {
-          "height": {
-            "type": ["integer", "null"],
-            "format": "int32",
-            "minimum": 0
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "mimeType", "url", "width", "height", "kind"],
+            "properties": {
+              "height": {
+                "type": ["integer", "null"],
+                "format": "int32",
+                "minimum": 0
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["image"]
+              },
+              "mimeType": {
+                "type": ["string", "null"]
+              },
+              "url": {
+                "type": "string"
+              },
+              "width": {
+                "type": ["integer", "null"],
+                "format": "int32",
+                "minimum": 0
+              }
+            }
           },
-          "id": {
-            "type": "string"
-          },
-          "mimeType": {
-            "type": ["string", "null"]
-          },
-          "url": {
-            "type": "string"
-          },
-          "width": {
-            "type": ["integer", "null"],
-            "format": "int32",
-            "minimum": 0
+          {
+            "type": "object",
+            "required": ["id", "sources", "posterUrl", "width", "height", "kind"],
+            "properties": {
+              "height": {
+                "type": ["integer", "null"],
+                "format": "int32",
+                "minimum": 0
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["video"]
+              },
+              "posterUrl": {
+                "type": ["string", "null"]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/VideoSource"
+                }
+              },
+              "width": {
+                "type": ["integer", "null"],
+                "format": "int32",
+                "minimum": 0
+              }
+            }
           }
-        }
+        ]
       },
       "NamedReference": {
         "type": "object",

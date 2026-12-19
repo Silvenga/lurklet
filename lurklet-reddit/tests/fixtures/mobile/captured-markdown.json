@@ -1,10 +1,18 @@
 {
-  "source": {
-    "operation": "PostComments",
-    "post_id": "1xkpfwr",
-    "captured_at": "2026-11-01",
-    "redactions": ["surrounding comment text", "HTML and rich text", "unused asset fields"]
-  },
+  "sources": [
+    {
+      "operation": "PostComments",
+      "post_id": "1xkpfwr",
+      "captured_at": "2026-11-01",
+      "redactions": ["surrounding comment text", "HTML and rich text", "unused asset fields"]
+    },
+    {
+      "operation": "PostComments",
+      "post_id": "1ymcv6b",
+      "captured_at": "2026-12-19",
+      "redactions": ["surrounding comment text", "HTML and rich text", "URL signatures"]
+    }
+  ],
   "contents": [
     {
       "markdown": "![img](v15d43aihzyh1)",
@@ -61,6 +69,21 @@
           "xlarge": null,
           "xxlarge": null,
           "xxxlarge": null
+        }
+      ]
+    },
+    {
+      "markdown": "![video](8tuge7geby7i1)\n\n  \nFollowing text",
+      "richtextMedia": [
+        {
+          "__typename": "VideoAsset",
+          "dashUrl": "https://v.redd.it/link/1ymcv6b/asset/8tuge7geby7i1/DASHPlaylist.mpd?f=sd%2CsubsAll%2ChlsSpecOrder&v=1&a=dash%3D%3D",
+          "height": 480,
+          "hlsUrl": "https://v.redd.it/link/1ymcv6b/asset/8tuge7geby7i1/HLSPlaylist.m3u8?f=sd%2CsubsAll%2ChlsSpecOrder&v=1&a=hls%3D%3D",
+          "id": "8tuge7geby7i1",
+          "mimetype": "video/quicktime",
+          "userId": null,
+          "width": 360
         }
       ]
     }

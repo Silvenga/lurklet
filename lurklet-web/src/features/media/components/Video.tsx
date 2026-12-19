@@ -3,9 +3,15 @@ import { buildMediaUrl } from "../build-media-url";
 import { AdaptiveVideo } from "./AdaptiveVideo";
 import { Mp4Video } from "./Mp4Video";
 
-type Props = { sources: VideoSource[]; posterUrl: string | null };
+export type VideoProps = {
+  sources: VideoSource[];
+  posterUrl: string | null;
+  width?: number | null;
+  height?: number | null;
+  lazy?: boolean;
+};
 
-export function Video(props: Props) {
+export function Video(props: VideoProps) {
   const dash = buildMediaUrl(
     props.sources.find((s) => s.format === "dash" && buildMediaUrl(s.url))?.url,
   );
