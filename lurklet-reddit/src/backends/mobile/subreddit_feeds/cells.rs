@@ -1,4 +1,5 @@
 use crate::backends::mobile::Flair;
+use crate::backends::mobile::subreddit_feeds::feed_data::{ElementResult, ImageSize, is_post_id};
 use crate::{ListedPost, RedditId, Thumbnail};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -110,12 +111,6 @@ struct CellImage {
 }
 
 #[derive(Deserialize)]
-struct ImageSize {
-    width: Option<u32>,
-    height: Option<u32>,
-}
-
-#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ActionCell {
     score: Option<i64>,
@@ -123,23 +118,17 @@ struct ActionCell {
     is_score_hidden: Option<bool>,
 }
 
-pub enum GroupResult {
-    Post(Box<ListedPost>),
-    Ignored,
-    Unsupported,
-}
-
 impl CellGroup {
-    pub fn into_post(self) -> GroupResult {
+    pub fn into_post(self) -> ElementResult {
         let Some(id) = self.group_id else {
-            return GroupResult::Unsupported;
+            return ElementResult::Unsupported;
         };
-        if !id.strip_prefix("t3_").is_some_and(|id| !id.is_empty()) {
-            return GroupResult::Ignored;
+        if !is_post_id(&id) {
+            return ElementResult::Ignored;
         }
         match self.ad_presence {
-            AdPresence::Present => return GroupResult::Ignored,
-            AdPresence::Missing => return GroupResult::Unsupported,
+            AdPresence::Present => return ElementResult::Ignored,
+            AdPresence::Missing => return ElementResult::Unsupported,
             AdPresence::Clear => {}
         }
         let mut post = ListedPost {
@@ -191,16 +180,13 @@ impl CellGroup {
                     if let Some(image) = cell.thumbnail_cell.and_then(|cell| cell.image)
                         && let Some(url) = image.path
                     {
-                        let (width, height) = image
-                            .size
-                            .map(|size| (size.width, size.height))
-                            .unwrap_or_default();
+                        let size = image.size.unwrap_or_default();
                         post.thumbnail = post.thumbnail.or(Some(Thumbnail {
                             url,
                             obfuscated_url: image.obfuscated_path,
                             is_obfuscated: image.is_obfuscated,
-                            width,
-                            height,
+                            width: size.width,
+                            height: size.height,
                         }));
                     }
                 }
@@ -215,7 +201,7 @@ impl CellGroup {
                 Cell::Other => {}
             }
         }
-        GroupResult::Post(Box::new(post))
+        ElementResult::Post(Box::new(post))
     }
 }
 
@@ -243,7 +229,7 @@ mod tests {
         ] {
             let value = json!({"groupId": "t3_example", "adPayload": null, "cells": [cell]});
 
-            let GroupResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post()
+            let ElementResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post()
             else {
                 panic!("expected a post")
             };
@@ -268,7 +254,7 @@ mod tests {
         for cells in [json!([positive, empty]), json!([empty, positive])] {
             let value = json!({"groupId": "t3_example", "adPayload": null, "cells": cells});
 
-            let GroupResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post()
+            let ElementResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post()
             else {
                 panic!("expected a post")
             };
@@ -287,7 +273,7 @@ mod tests {
             {"__typename": "ClassicCell", "thumbnailCell": {"image": {"path": "https://example.invalid/preview.png", "isObfuscated": null}}}
         ]});
 
-        let GroupResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post() else {
+        let ElementResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post() else {
             panic!("expected a post")
         };
 
@@ -300,11 +286,11 @@ mod tests {
         let mut reordered = original.clone();
         reordered["cells"].as_array_mut().unwrap().reverse();
 
-        let GroupResult::Post(expected) = CellGroup::deserialize(&original).unwrap().into_post()
+        let ElementResult::Post(expected) = CellGroup::deserialize(&original).unwrap().into_post()
         else {
             panic!("expected a post")
         };
-        let GroupResult::Post(actual) = CellGroup::deserialize(&reordered).unwrap().into_post()
+        let ElementResult::Post(actual) = CellGroup::deserialize(&reordered).unwrap().into_post()
         else {
             panic!("expected a post")
         };
@@ -319,7 +305,7 @@ mod tests {
 
         let result = CellGroup::deserialize(&value).unwrap().into_post();
 
-        assert!(matches!(result, GroupResult::Unsupported));
+        assert!(matches!(result, ElementResult::Unsupported));
     }
 
     #[test]
@@ -329,7 +315,7 @@ mod tests {
 
         let result = CellGroup::deserialize(&value).unwrap().into_post();
 
-        assert!(matches!(result, GroupResult::Ignored));
+        assert!(matches!(result, ElementResult::Ignored));
     }
 
     #[test]
@@ -340,7 +326,7 @@ mod tests {
 
             let result = CellGroup::deserialize(&value).unwrap().into_post();
 
-            assert!(matches!(result, GroupResult::Ignored));
+            assert!(matches!(result, ElementResult::Ignored));
         }
     }
 
@@ -350,7 +336,7 @@ mod tests {
         let mut value = group();
         value["cells"][2]["thumbnailCell"]["image"] = Value::Null;
 
-        let GroupResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post() else {
+        let ElementResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post() else {
             panic!("expected a post")
         };
 
@@ -362,7 +348,7 @@ mod tests {
         let mut value = group();
         value["cells"][0]["isScoreHidden"] = true.into();
 
-        let GroupResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post() else {
+        let ElementResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post() else {
             panic!("expected a post")
         };
 
@@ -374,7 +360,7 @@ mod tests {
     fn when_a_crosspost_reference_is_unavailable_then_the_listing_should_keep_its_outer_row() {
         let mut value = group();
         value["crosspostCells"] = Value::Null;
-        let GroupResult::Post(expected) = CellGroup::deserialize(&value).unwrap().into_post()
+        let ElementResult::Post(expected) = CellGroup::deserialize(&value).unwrap().into_post()
         else {
             panic!("expected a post")
         };
@@ -387,7 +373,7 @@ mod tests {
         ] {
             value["crosspostCells"] = cells;
 
-            let GroupResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post()
+            let ElementResult::Post(post) = CellGroup::deserialize(&value).unwrap().into_post()
             else {
                 panic!("expected a post")
             };

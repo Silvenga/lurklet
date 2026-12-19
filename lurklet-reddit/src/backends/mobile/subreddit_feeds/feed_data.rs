@@ -1,4 +1,5 @@
-use crate::backends::mobile::subreddit_feeds::cells::{CellGroup, GroupResult};
+use crate::backends::mobile::subreddit_feeds::cells::CellGroup;
+use crate::backends::mobile::subreddit_feeds::post_preview::PostPreviewComponent;
 use crate::{GraphQlDecodeError, ListedPost};
 use serde::Deserialize;
 
@@ -38,8 +39,27 @@ struct Edge {
 #[serde(tag = "__typename")]
 enum FeedElement {
     CellGroup(CellGroup),
+    PostPreviewComponent(PostPreviewComponent),
     #[serde(other)]
     Other,
+}
+
+pub enum ElementResult {
+    Post(Box<ListedPost>),
+    Ignored,
+    Unsupported,
+}
+
+/// Check the fullname before RedditId strips its type prefix.
+pub fn is_post_id(id: &str) -> bool {
+    id.strip_prefix("t3_").is_some_and(|id| !id.is_empty())
+}
+
+/// Feed thumbnail dimensions, when supplied by Reddit.
+#[derive(Default, Deserialize)]
+pub struct ImageSize {
+    pub width: Option<u32>,
+    pub height: Option<u32>,
 }
 
 pub struct FeedPageData {
@@ -56,13 +76,15 @@ impl FeedData {
         let mut posts = Vec::new();
         let mut unsupported = 0;
         for edge in elements.edges {
-            match edge.and_then(|edge| edge.node) {
-                Some(FeedElement::CellGroup(group)) => match group.into_post() {
-                    GroupResult::Post(post) => posts.push(*post),
-                    GroupResult::Ignored => {}
-                    GroupResult::Unsupported => unsupported += 1,
-                },
-                Some(FeedElement::Other) | None => unsupported += 1,
+            let result = match edge.and_then(|edge| edge.node) {
+                Some(FeedElement::CellGroup(group)) => group.into_post(),
+                Some(FeedElement::PostPreviewComponent(preview)) => preview.into_post(),
+                Some(FeedElement::Other) | None => ElementResult::Unsupported,
+            };
+            match result {
+                ElementResult::Post(post) => posts.push(*post),
+                ElementResult::Ignored => {}
+                ElementResult::Unsupported => unsupported += 1,
             }
         }
         let end_cursor = elements
@@ -100,6 +122,24 @@ mod tests {
         FeedData::deserialize(data)
             .map_err(|_| GraphQlDecodeError::InvalidData)?
             .into_page()
+    }
+
+    #[test]
+    fn when_previews_and_cell_groups_are_interleaved_then_the_feed_should_keep_organic_posts_in_order()
+     {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/mobile/captured-post-preview-feed.json"
+        ))
+        .unwrap();
+
+        let page = decode(&fixture["body"]["data"]).unwrap().unwrap();
+
+        assert_eq!(
+            serde_json::to_value(page.posts).unwrap(),
+            fixture["expected_posts"]
+        );
+        assert_eq!(page.end_cursor.as_deref(), Some("fixture-next-page"));
+        assert_eq!(page.distance, Some(4));
     }
 
     #[test]

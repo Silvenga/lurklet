@@ -1,0 +1,123 @@
+{
+  "provenance": {
+    "source": "lurklet-reddit-cli list-subreddit-posts rust --sort hot, 2026-12-19",
+    "sampling": "Edges 1, 2, 4, 5 and 6 in order. Pruned to listing fields; identifiers, titles, author labels and cursor replaced. Ad payload redacted."
+  },
+  "body": {
+    "data": {
+      "subredditV3": {
+        "elements": {
+          "dist": 4,
+          "pageInfo": { "endCursor": "fixture-next-page" },
+          "edges": [
+            {
+              "node": {
+                "__typename": "PostPreviewComponent",
+                "id": "t3_pinned",
+                "recommendationContext": null,
+                "post": {
+                  "__typename": "SubredditPost",
+                  "authorInfo": { "__typename": "Redditor", "displayName": "example_author" },
+                  "commentCount": 7,
+                  "createdAt": "2026-12-14T08:36:24.887000+0000",
+                  "isNsfw": false,
+                  "isScoreHidden": false,
+                  "isSpoiler": false,
+                  "isStickied": true,
+                  "media": null,
+                  "score": 8,
+                  "title": "Pinned discussion"
+                }
+              }
+            },
+            {
+              "node": {
+                "__typename": "CellGroup",
+                "groupId": "t3_link",
+                "adPayload": null,
+                "cells": [
+                  {
+                    "__typename": "ClassicCell",
+                    "titleCell": { "title": "Pinned link" },
+                    "metadataCell": {
+                      "createdAt": "2026-12-17T01:00:07.936000+0000",
+                      "statusIndicators": ["PINNED"],
+                      "subredditName": "u/example_link_author"
+                    }
+                  },
+                  { "__typename": "ActionCell", "score": 32, "commentCount": 2, "isScoreHidden": false }
+                ]
+              }
+            },
+            { "node": { "__typename": "CellGroup", "groupId": "t3_ad", "adPayload": {} } },
+            {
+              "node": {
+                "__typename": "PostPreviewComponent",
+                "id": "t3_text",
+                "recommendationContext": null,
+                "post": {
+                  "__typename": "SubredditPost",
+                  "authorInfo": { "__typename": "Redditor", "displayName": "example_text_author" },
+                  "commentCount": 6,
+                  "createdAt": "2026-12-19T20:41:44.533000+0000",
+                  "isNsfw": false,
+                  "isScoreHidden": false,
+                  "isSpoiler": false,
+                  "isStickied": false,
+                  "media": null,
+                  "score": 4,
+                  "title": "Text discussion"
+                }
+              }
+            },
+            { "node": { "__typename": "CarouselCommunityRecommendationsFeedUnit" } }
+          ]
+        }
+      }
+    }
+  },
+  "expected_posts": [
+    {
+      "id": "pinned",
+      "title": "Pinned discussion",
+      "flair": null,
+      "thumbnail": null,
+      "score": 8,
+      "comment_count": 7,
+      "author_name": "example_author",
+      "created_at": "2026-12-14T08:36:24.887Z",
+      "is_nsfw": false,
+      "is_spoiler": false,
+      "is_pinned": true,
+      "crosspost_id": null
+    },
+    {
+      "id": "link",
+      "title": "Pinned link",
+      "flair": null,
+      "thumbnail": null,
+      "score": 32,
+      "comment_count": 2,
+      "author_name": "example_link_author",
+      "created_at": "2026-12-17T01:00:07.936Z",
+      "is_nsfw": false,
+      "is_spoiler": false,
+      "is_pinned": true,
+      "crosspost_id": null
+    },
+    {
+      "id": "text",
+      "title": "Text discussion",
+      "flair": null,
+      "thumbnail": null,
+      "score": 4,
+      "comment_count": 6,
+      "author_name": "example_text_author",
+      "created_at": "2026-12-19T20:41:44.533Z",
+      "is_nsfw": false,
+      "is_spoiler": false,
+      "is_pinned": false,
+      "crosspost_id": null
+    }
+  ]
+}
