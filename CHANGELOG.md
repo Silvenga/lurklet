@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/Silvenga/lurklet/compare/v0.5.0...v0.6.0) (2026-12-20)
+
+
+### Features
+
+* added support for inline video media ([487eeac](https://github.com/Silvenga/lurklet/commit/487eeac60e91ca6149011422a31d311178a66191))
+
+
+### Bug Fixes
+
+* fixed missing posts in listing page ([67e0450](https://github.com/Silvenga/lurklet/commit/67e045010da08bed3c50a212b99ea8f2f707b225))
+
 ## [0.5.0](https://github.com/Silvenga/lurklet/compare/v0.4.0...v0.5.0) (2026-12-12)
 
 
